@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+
+# Virtual environment
+.predmaintainance/
+predmaintainance/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Data
+data/raw/*
+data/processed/*
+data/features/*
+!data/**/*.dvc
+
+# Models / artifacts
+models/*
+!models/**/*.dvc
+
+metrics/*
+!metrics/**/*.dvc
+
+*.pkl
+*.joblib
+*.pt
+*.pth
+
+# MLflow
+mlruns/
+
+# DVC
+.dvc/cache/
+
+# Logs
+*.log
+
+# Environment / secrets
+.venv
+.venv.*
+
+# Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Ruff
+.ruff_cache/
