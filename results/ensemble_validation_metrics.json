@@ -1,0 +1,35 @@
+{
+    "n_models": 5,
+    "bootstrap_seed": 42,
+    "threshold": 0.85,
+    "validation_rows": 146400,
+    "baseline_errors": 19,
+    "error_prevalence": 0.00012978142076502732,
+    "u_ensemble_auroc": 0.9992150980192641,
+    "u_ensemble_auprc": 0.10403710802388662,
+    "mean_disagreement": 0.00026898246142081916,
+    "median_disagreement": 8.951685686042765e-07,
+    "max_disagreement": 0.42137041687965393,
+    "model_configs": [
+        {
+            "max_depth": 4,
+            "learning_rate": 0.05
+        },
+        {
+            "max_depth": 6,
+            "learning_rate": 0.05
+        },
+        {
+            "max_depth": 8,
+            "learning_rate": 0.05
+        },
+        {
+            "max_depth": 4,
+            "learning_rate": 0.1
+        },
+        {
+            "max_depth": 8,
+            "learning_rate": 0.1
+        }
+    ]
+}

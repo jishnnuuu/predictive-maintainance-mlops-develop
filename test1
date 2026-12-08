@@ -1,0 +1,29 @@
+import pandas as pd
+
+df = pd.read_csv("data/features/baseline_features.csv")
+df["datetime"] = pd.to_datetime(df["datetime"])
+
+train_end = pd.Timestamp("2015-08-31 23:00:00")
+val_end = pd.Timestamp("2015-10-31 23:00:00")
+test_end = pd.Timestamp("2015-12-31 23:00:00")
+
+splits = {
+    "train": df[df["datetime"] < train_end],
+    "validation": df[
+        (df["datetime"] >= train_end) &
+        (df["datetime"] < val_end)
+    ],
+    "test_current": df[df["datetime"] >= val_end],
+    "test_documented": df[
+        (df["datetime"] >= pd.Timestamp("2015-11-01")) &
+        (df["datetime"] <= test_end)
+    ],
+}
+
+for name, part in splits.items():
+    print(f"\n{name}")
+    print("Rows:", len(part))
+    print("Start:", part["datetime"].min())
+    print("End:", part["datetime"].max())
+    print("Positive labels:", part["failure_next_24h"].sum())
+    print("Positive rate:", f"{part['failure_next_24h'].mean():.4%}")

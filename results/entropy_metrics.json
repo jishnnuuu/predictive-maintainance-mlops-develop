@@ -1,0 +1,12 @@
+{
+    "method": "plain_entropy",
+    "total_predictions": 146400,
+    "incorrect_predictions": 12,
+    "error_rate": 8.19672131147541e-05,
+    "error_detection_auroc": 0.9984168784326584,
+    "error_detection_auprc": 0.03568732103967062,
+    "mean_entropy_correct": 0.0008613387887856995,
+    "mean_entropy_incorrect": 0.22464826317506129,
+    "median_entropy_correct": 2.4882952195702505e-05,
+    "median_entropy_incorrect": 0.18038662612200854
+}
