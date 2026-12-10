@@ -831,9 +831,18 @@ def plot_posthoc_calibration(
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parent
-    input_csv = root / "student_handoff_inputs.csv"
-    out_dir = root / "outputs"
+    script_dir = Path(__file__).resolve().parent
+    project_root = script_dir.parent.parent
+    local_input = script_dir / "student_handoff_inputs.csv"
+    exported_input = project_root / "results" / "student_handoff_inputs.csv"
+    input_csv = local_input if local_input.is_file() else exported_input
+    if not input_csv.is_file():
+        raise FileNotFoundError(
+            "Prediction handoff not found. Run "
+            "`python -m src.uncertainty.export_student_handoff` first."
+        )
+
+    out_dir = script_dir / "outputs"
     fig_dir = out_dir / "figures"
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_dir.mkdir(parents=True, exist_ok=True)

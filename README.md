@@ -20,7 +20,8 @@ An end-to-end MLOps pipeline that predicts machine failures 24 hours in advance 
 12. [CI/CD with GitHub Actions](#12-cicd-with-github-actions)
 13. [Running Tests](#13-running-tests)
 14. [Model Results](#14-model-results)
-15. [Pipeline Parameters](#15-pipeline-parameters)
+15. [Uncertainty, Drift, and Calibration](#15-uncertainty-drift-and-calibration)
+16. [Pipeline Parameters](#16-pipeline-parameters)
 
 ---
 
@@ -100,6 +101,8 @@ Raw CSVs  ──►  DVC prepare  ──►  DVC features  ──►  DVC train 
 | **GitHub Actions** | Lint → test → DVC pipeline → Docker build on every push |
 | **Kubernetes** | Deployment, Service, and HPA manifests for production |
 | **pytest + ruff** | Unit tests and linting |
+| **Bootstrap / perturbation analysis** | Error-ranking uncertainty estimates and drift evaluation |
+| **Calibration analysis** | ECE/MCE/ACE, Brier/NLL, reliability bins, and post-hoc calibration |
 
 ---
 
@@ -133,6 +136,16 @@ Raw CSVs  ──►  DVC prepare  ──►  DVC features  ──►  DVC train 
 │   │   ├── train_lstm.py            # DVC stage: train_lstm
 │   │   ├── train_transformer.py     # DVC stage: train_transformer
 │   │   └── evaluate.py              # DVC stage: evaluate
+│   ├── uncertainty/
+│   │   ├── entropy.py               # Predictive entropy
+│   │   ├── perturbation.py          # Perturbed-feature stability
+│   │   ├── ensemble.py             # Independent ensemble disagreement
+│   │   ├── bootstrap_ensemble.py   # Machine-level bootstrap ensembles
+│   │   ├── drift.py                # Controlled drift evaluation
+│   │   ├── sensor_distribution_divergence.py
+│   │   ├── combine_drift_results.py
+│   │   ├── export_student_handoff.py
+│   │   └── student3_calibration_eval.py
 │   └── serving/
 │       ├── app.py                   # FastAPI application
 │       ├── feature_schema.json      # Feature list + serving threshold
@@ -490,7 +503,122 @@ The optimal threshold is automatically determined on the validation set and writ
 
 ---
 
-## 15. Pipeline Parameters
+## 15. Uncertainty, Drift, and Calibration
+
+The project now includes a separate uncertainty and calibration study after the baseline model training/evaluation stages. It treats uncertainty as an error-ranking signal: the goal is to identify predictions that may be wrong, not to produce a second failure probability.
+
+### Uncertainty estimation
+
+The scripts in [`src/uncertainty/`](src/uncertainty) evaluate four uncertainty signals:
+
+| Signal | Method | Interpretation |
+|---|---|---|
+| Predictive entropy | `-p log(p) - (1-p)log(1-p)` | High when a prediction probability is close to 0.5 |
+| Perturbation vote entropy | Repeat sensor perturbations and measure disagreement among predicted classes | High when small sensor changes change the predicted class |
+| Probability standard deviation | Repeat perturbed-feature inference and measure probability variation | Captures sensitivity even when the predicted class remains unchanged |
+| Ensemble disagreement | Train bootstrap XGBoost ensembles and measure probability disagreement | High when independently trained models assign different probabilities |
+
+Perturbation experiments rebuild engineered features from noisy raw sensor values. The main perturbation strength is `0.20`, with 10 repetitions per observation. Independent models are trained with machine-level bootstrap samples.
+
+On the validation set, ensemble disagreement was the strongest error-ranking signal:
+
+| Method | AUROC | AUPRC |
+|---|---:|---:|
+| Predictive entropy | 0.9984 | 0.0357 |
+| Vote entropy (`s = 0.20`) | 0.6140 | 0.0660 |
+| Probability standard deviation (`s = 0.20`) | 0.9950 | 0.0989 |
+| Ensemble disagreement | **0.9992** | **0.1040** |
+
+These metrics rank incorrect baseline predictions, which are rare; therefore AUPRC is an important complement to AUROC.
+
+### Controlled sensor drift
+
+The drift study keeps the trained XGBoost model fixed and changes only the sensor distribution. Synthetic vibration scenarios compare:
+
+- Normal / baseline
+- Mean shift
+- Variance shift
+- Combined mean and variance shift
+
+Distribution shift is measured with histogram-based KL divergence and Jensen-Shannon divergence (JSD):
+
+| Scenario | KL divergence (nats) | JSD (bits) |
+|---|---:|---:|
+| Normal | 0.000000 | 0.000000 |
+| Mean shift | 0.132499 | 0.045340 |
+| Variance shift | 0.118294 | 0.048284 |
+| Combined shift | 0.234177 | 0.094184 |
+
+Combined drift produced the largest distribution divergence and the highest baseline error impact: 22 errors under combined shift versus 12 under normal conditions. Probability standard deviation was the strongest perturbation-based AUPRC signal across drift scenarios.
+
+### Probability calibration
+
+The Student 3 evaluation covers 585,600 predictions across 100 machines and Nov–Dec 2015. There are 65 prediction errors: 30 false positives and 35 false negatives, for an overall error rate of 1.11%. Uncertainty error detection, calibration, and post-hoc calibration are evaluated across normal, mean-shift, variance-shift, and combined-shift regimes.
+
+| Regime | Accuracy | ECE-10 | Brier | NLL |
+|---|---:|---:|---:|---:|
+| Normal | 99.9918% | 0.000239 | 0.000195 | 0.000720 |
+| Mean shift | 99.9877% | 0.000361 | 0.000254 | 0.000910 |
+| Variance shift | 99.9911% | 0.000258 | 0.000192 | 0.000718 |
+| Combined shift | 99.9850% | 0.000468 | 0.000329 | 0.001159 |
+| Overall | 99.9889% | 0.000331 | 0.000243 | 0.000877 |
+
+ECE-10 increased by 51.1% under mean shift and 95.5% under combined shift relative to normal. The combined regime also increased the Brier score by 68.4% and NLL by 61.1%. Because the dataset is highly imbalanced, MCE can remain much larger than ECE: MCE captures the worst calibration bin, while ECE averages calibration gaps across bins.
+
+### Out-of-sample post-hoc calibration
+
+Temperature scaling and Platt scaling were fit only on normal-regime data from machines 1–50, then evaluated on held-out machines 51–100 across all four regimes.
+
+- Temperature scaling: temperature `T = 0.924`
+- Platt scaling: `a = 1.134`, `b = -1.941`
+
+Platt scaling reduced held-out ECE by approximately 54–61% and held-out Brier score by approximately 57–59% across the drifted regimes. It improved calibration while retaining a measurable drift signal: combined-shift ECE remained 0.000333 versus 0.000210 under normal conditions after calibration.
+
+### Operational starting points
+
+The evaluated ensemble threshold of `0.01` captured 64 of 65 errors (98.5%) while flagging 0.33% of predictions. The threshold can serve as an initial monitoring rule, but it is not a universally validated production threshold; prevalence and drift patterns should be reassessed as production data changes.
+
+Recommended monitoring signals:
+
+- Ensemble uncertainty exceedance rate
+- Predictive entropy trend
+- ECE-10 trend
+- Brier score and NLL trends
+- Normal-vs-drift regime comparisons
+
+### Reproduce and inspect uncertainty outputs
+
+```bash
+# Export the drifted prediction handoff for uncertainty evaluation
+python -m src.uncertainty.export_student_handoff
+
+# Run uncertainty and calibration evaluation
+python -m src.uncertainty.student3_calibration_eval
+
+# Combine distribution divergence with drift performance
+python -m src.uncertainty.combine_drift_results
+python -m src.uncertainty.plot_combined_drift_results
+```
+
+Key result locations:
+
+| Artifact | Location |
+|---|---|
+| Handoff predictions | `results/student_handoff_inputs.csv` |
+| Entropy and ensemble metrics | `results/entropy_metrics.json`, `results/ensemble_validation_metrics.json` |
+| Perturbation sensitivity | `results/perturbation_validation.csv` |
+| Drift bootstrap summaries | `results/drift_summary.csv`, `results/drift_bootstrap_summary.csv` |
+| Sensor divergence | `results/distribution_shift/sensor_distribution_divergence.csv` |
+| Combined drift plots and CSV | `results/distribution_shift/` |
+| Student 3 calibration summary | `src/uncertainty/outputs/student3_summary.json` |
+| Calibration and threshold CSVs | `src/uncertainty/outputs/` |
+| Reliability and post-hoc figures | `src/uncertainty/outputs/figures/` |
+
+The uncertainty study is descriptive and evaluation-oriented. Uncertainty scores should be used to trigger review or monitoring, not as guarantees that any individual prediction is wrong.
+
+---
+
+## 16. Pipeline Parameters
 
 All parameters are in [`params.yaml`](params.yaml). Changing any value and running `dvc repro` (or the relevant stage manually) will re-run only the affected downstream stages.
 
@@ -508,4 +636,3 @@ All parameters are in [`params.yaml`](params.yaml). Changing any value and runni
 | `split.*` | 2015 date boundaries | Affects all train + evaluate stages |
 
 demo
-
