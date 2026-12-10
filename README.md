@@ -507,5 +507,37 @@ All parameters are in [`params.yaml`](params.yaml). Changing any value and runni
 | `training.early_stopping_patience` | 3 | Stop if val PR-AUC doesn't improve |
 | `split.*` | 2015 date boundaries | Affects all train + evaluate stages |
 
-demo
+---
+
+## 16. Uncertainty-Aware Monitoring & Automated Intervention (Student 4)
+
+The serving stack integrates Student 1 (sensor drift via PSI & KL/JSD), Student 2 (predictive entropy & ensemble disagreement), and Student 3 (ECE, Brier score, reliability diagrams & Platt scaling) into an automated monitoring and intervention loop (`src/monitoring/`):
+
+### Integrated Monitoring Dashboard
+Start the API and open [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard) for the live integrated dashboard (in addition to Grafana at `http://127.0.0.1:3000`).
+
+### Automated Alert & Intervention Mechanisms
+1. **Sliding-Window Sensor Drift Detection (`src/monitoring/drift_detector.py`)**: Computes PSI, KL divergence, and JSD per sensor (`volt`, `rotate`, `pressure`, `vibration`) against training reference quantiles (`WARNING` at PSI >= 0.15 or KL >= 0.08; `CRITICAL` at PSI >= 0.25 or KL >= 0.15).
+2. **Uncertainty Escalation (`ESCALATE_HUMAN_REVIEW`)**: Flags predictions with elevated predictive entropy (`>= 0.01`) or ensemble disagreement (`>= 0.005`) for human inspection (`human_review_required: true`).
+3. **Automated Safe Mode (`ENABLE_SAFE_MODE`)**: Under sustained `CRITICAL` drift or uncertainty/calibration degradation, tightens the effective failure decision threshold (`0.60` vs base `0.85`) and returns Platt-calibrated probabilities.
+4. **Automated Retraining Trigger (`TRIGGER_RETRAINING`)**: Queues structured retraining trigger records (`results/monitoring/retraining_triggers.jsonl`) and emits Prometheus alerts (`monitoring/prometheus_alerts.yml`) + optional webhook notifications (`ALERT_WEBHOOK_URL`).
+
+### Monitoring API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/dashboard` | Integrated MLOps monitoring & intervention web dashboard |
+| `GET` | `/monitoring/status` | Live drift, uncertainty, calibration, alerts & benchmark snapshot |
+| `GET` | `/monitoring/alerts` | List active and historical alerts |
+| `POST` | `/monitoring/alerts/{alert_id}/acknowledge` | Acknowledge an alert |
+| `POST` | `/monitoring/interventions/simulate-drift` | Inject synthetic drift scenario (`normal`, `mean_shift`, `variance_shift`, `combined_shift`) |
+| `POST` | `/monitoring/interventions/safe-mode` | Manually toggle Safe Mode |
+| `POST` | `/monitoring/interventions/reset` | Reset monitoring windows, alerts, and Safe Mode |
+| `POST` | `/monitoring/feedback` | Submit ground-truth outcome for live ECE/Brier calibration |
+| `POST` | `/monitoring/retrain` | Queue a retraining trigger event |
+
+### Offline Evaluation
+```bash
+python -m src.monitoring.evaluate_monitoring
+```
 
