@@ -1,3 +1,4 @@
+
 # Predictive Maintenance MLOps
 
 An end-to-end MLOps pipeline that predicts machine failures 24 hours in advance using the **Microsoft Azure Predictive Maintenance** dataset. Demonstrates every layer of a production-grade ML system: data versioning, experiment tracking, containerisation, orchestration, and monitoring.
