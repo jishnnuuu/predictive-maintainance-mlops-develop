@@ -1,0 +1,152 @@
+{
+  "student3_calibration_summary": [
+    {
+      "regime": "normal",
+      "n_samples": 146400,
+      "failure_rate": 0.01832,
+      "error_count": 12,
+      "error_rate": 8.197e-05,
+      "ece_10": 0.000239,
+      "mce_10": 0.746218,
+      "brier_score": 0.000195,
+      "nll_log_loss": 0.00072,
+      "mean_predictive_entropy": 0.00087968,
+      "mean_ensemble_uncertainty": 0.0003911,
+      "mean_entropy_correct": 0.00086134,
+      "mean_entropy_error": 0.22464825,
+      "mean_ensemble_correct": 0.00036373,
+      "mean_ensemble_error": 0.33430978
+    },
+    {
+      "regime": "mean_shift",
+      "n_samples": 146400,
+      "failure_rate": 0.01832,
+      "error_count": 18,
+      "error_rate": 0.00012295,
+      "ece_10": 0.000361,
+      "mce_10": 0.768962,
+      "brier_score": 0.000254,
+      "nll_log_loss": 0.00091,
+      "mean_predictive_entropy": 0.00118626,
+      "mean_ensemble_uncertainty": 0.00051118,
+      "mean_entropy_correct": 0.00114273,
+      "mean_entropy_error": 0.35516068,
+      "mean_ensemble_correct": 0.00047718,
+      "mean_ensemble_error": 0.27705431
+    },
+    {
+      "regime": "variance_shift",
+      "n_samples": 146400,
+      "failure_rate": 0.01832,
+      "error_count": 13,
+      "error_rate": 8.88e-05,
+      "ece_10": 0.000258,
+      "mce_10": 0.732716,
+      "brier_score": 0.000192,
+      "nll_log_loss": 0.000718,
+      "mean_predictive_entropy": 0.00101285,
+      "mean_ensemble_uncertainty": 0.00042219,
+      "mean_entropy_correct": 0.00098821,
+      "mean_entropy_error": 0.27844881,
+      "mean_ensemble_correct": 0.00039547,
+      "mean_ensemble_error": 0.30128769
+    },
+    {
+      "regime": "combined_shift",
+      "n_samples": 146400,
+      "failure_rate": 0.01832,
+      "error_count": 22,
+      "error_rate": 0.00015027,
+      "ece_10": 0.000468,
+      "mce_10": 0.757018,
+      "brier_score": 0.000329,
+      "nll_log_loss": 0.001159,
+      "mean_predictive_entropy": 0.00137853,
+      "mean_ensemble_uncertainty": 0.00060119,
+      "mean_entropy_correct": 0.00133015,
+      "mean_entropy_error": 0.32329379,
+      "mean_ensemble_correct": 0.00057388,
+      "mean_ensemble_error": 0.18228325
+    }
+  ],
+  "error_capture_escalation": {
+    "normal": {
+      "rows": 146400,
+      "errors": 12,
+      "flagged_total": 788,
+      "errors_escalated": 12,
+      "flagged_pct": 0.5383,
+      "error_capture_recall_pct": 100.0
+    },
+    "mean_shift": {
+      "rows": 146400,
+      "errors": 18,
+      "flagged_total": 943,
+      "errors_escalated": 18,
+      "flagged_pct": 0.6441,
+      "error_capture_recall_pct": 100.0
+    },
+    "variance_shift": {
+      "rows": 146400,
+      "errors": 13,
+      "flagged_total": 855,
+      "errors_escalated": 13,
+      "flagged_pct": 0.584,
+      "error_capture_recall_pct": 100.0
+    },
+    "combined_shift": {
+      "rows": 146400,
+      "errors": 22,
+      "flagged_total": 1113,
+      "errors_escalated": 22,
+      "flagged_pct": 0.7602,
+      "error_capture_recall_pct": 100.0
+    }
+  },
+  "live_drift_intervention_simulation": [
+    {
+      "scenario": "normal",
+      "drift_status": "NORMAL",
+      "max_psi": 0.097213,
+      "max_kl_divergence": 0.050256,
+      "system_severity": "NORMAL",
+      "safe_mode_active": false,
+      "effective_threshold": 0.85,
+      "active_alerts": 2,
+      "retraining_triggers": 0
+    },
+    {
+      "scenario": "mean_shift",
+      "drift_status": "CRITICAL",
+      "max_psi": 0.296048,
+      "max_kl_divergence": 0.150218,
+      "system_severity": "CRITICAL",
+      "safe_mode_active": true,
+      "effective_threshold": 0.6,
+      "active_alerts": 10,
+      "retraining_triggers": 2
+    },
+    {
+      "scenario": "variance_shift",
+      "drift_status": "WARNING",
+      "max_psi": 0.248153,
+      "max_kl_divergence": 0.125354,
+      "system_severity": "WARNING",
+      "safe_mode_active": true,
+      "effective_threshold": 0.6,
+      "active_alerts": 13,
+      "retraining_triggers": 2
+    },
+    {
+      "scenario": "combined_shift",
+      "drift_status": "CRITICAL",
+      "max_psi": 0.584211,
+      "max_kl_divergence": 0.258394,
+      "system_severity": "CRITICAL",
+      "safe_mode_active": true,
+      "effective_threshold": 0.6,
+      "active_alerts": 10,
+      "retraining_triggers": 2
+    }
+  ]
+}

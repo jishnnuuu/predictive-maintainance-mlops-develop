@@ -11,8 +11,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements-serving.txt .
 RUN pip install --no-cache-dir -r requirements-serving.txt
 
-# Copy application and trained model
+# Copy application, monitoring module, benchmark summaries, and trained model
 COPY src/serving/ src/serving/
+COPY src/monitoring/ src/monitoring/
+COPY results/drift_summary.csv results/drift_summary.csv
+COPY results/distribution_shift/ results/distribution_shift/
+COPY results/monitoring/student3_cached_summary.json results/monitoring/student3_cached_summary.json
 COPY models/xgboost_baseline.json models/xgboost_baseline.json
 
 # Expose the API port
