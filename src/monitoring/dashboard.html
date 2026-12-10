@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Predictive Maintenance — MLOps Monitoring & Automated Intervention</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-alt: #18223d;
+      --border: #273458;
+      --text: #e6ecf8;
+      --muted: #93a4c8;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --cyan: #06b6d4;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container { max-width: 1440px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.35rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 999px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em;
+    }
+    .sev-NORMAL { background: rgba(34, 197, 94, 0.16); color: var(--green); border: 1px solid rgba(34,197,94,0.4); }
+    .sev-WARNING { background: rgba(245, 158, 11, 0.16); color: var(--yellow); border: 1px solid rgba(245,158,11,0.4); }
+    .sev-CRITICAL { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid rgba(239,68,68,0.5); }
+    .sev-COLLECTING { background: rgba(59, 130, 246, 0.16); color: var(--blue); border: 1px solid rgba(59,130,246,0.4); }
+
+    .banner {
+      margin-top: 14px; padding: 12px 16px; border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.5);
+      display: none; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .banner.visible { display: flex; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-top: 16px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; margin: 4px 0; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+
+    .controls {
+      margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px;
+    }
+    .controls-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    select, input[type="number"], input[type="text"] {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.84rem;
+    }
+    button {
+      background: var(--blue); color: #fff; border: none; border-radius: 8px;
+      padding: 7px 13px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    button.secondary { background: var(--panel-alt); border: 1px solid var(--border); color: var(--text); }
+    button.warn { background: #b45309; }
+    button.danger { background: #b91c1c; }
+    button.small { padding: 4px 9px; font-size: 0.76rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 16px; margin-top: 16px; }
+    .section-title {
+      margin: 0 0 10px 0; font-size: 1.0rem; font-weight: 700;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .tag { font-size: 0.72rem; color: var(--cyan); background: rgba(6,182,212,0.12); padding: 2px 8px; border-radius: 6px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    .scroll-table { max-height: 280px; overflow-y: auto; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    svg { width: 100%; height: auto; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    .toast {
+      margin-top: 10px; padding: 9px 12px; border-radius: 8px;
+      background: var(--panel-alt); border: 1px solid var(--border); font-size: 0.82rem; display: none;
+    }
+    .toast.visible { display: block; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Predictive Maintenance — Integrated MLOps Monitoring &amp; Automated Intervention</h1>
+        <div class="subtitle">
+          Unified Student 1 (PSI &amp; KL Drift) • Student 2 (Predictive Entropy &amp; Ensemble Uncertainty) • Student 3 (Calibration &amp; Platt Scaling) • Student 4 (Alerts &amp; Automated Interventions)
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="severityBadge" class="badge sev-NORMAL">SYSTEM: NORMAL</span>
+        <span id="safeModeBadge" class="badge sev-COLLECTING">SAFE MODE: OFF</span>
+        <label style="font-size:0.82rem;color:var(--muted);">
+          <input type="checkbox" id="autoRefresh" checked /> Auto-refresh (3s)
+        </label>
+        <button class="secondary" onclick="fetchStatus()">Refresh Now</button>
+      </div>
+    </header>
+
+    <div id="safeModeBanner" class="banner">
+      <div>
+        <strong>AUTOMATED SAFE MODE ENGAGED:</strong>
+        <span id="safeModeReason">Conservative decision threshold active.</span>
+      </div>
+      <div class="controls-group">
+        <button class="small secondary" onclick="toggleSafeMode(false)">Override Safe Mode Off</button>
+        <button class="small" onclick="resetMonitoring()">Reset to Baseline</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Live Predictions</div>
+        <div class="kpi-value" id="kpiPredictions">0</div>
+        <div class="kpi-sub">Rolling failure rate: <span id="kpiFailRate">0.00%</span></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Max Sensor Drift (PSI / KL)</div>
+        <div class="kpi-value" id="kpiDrift">0.000</div>
+        <div class="kpi-sub">Status: <span id="kpiDriftStatus">COLLECTING</span> • KL: <span id="kpiKL">0.000</span></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Mean Predictive Entropy</div>
+        <div class="kpi-value" id="kpiEntropy">0.0000</div>
+        <div class="kpi-sub">Human review escalations: <span id="kpiEscalations">0</span></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Calibration ECE-10 / Brier</div>
+        <div class="kpi-value" id="kpiECE">0.0002</div>
+        <div class="kpi-sub" id="kpiCalSource">Student 3 Normal Baseline</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Effective Threshold</div>
+        <div class="kpi-value" id="kpiThreshold">0.85</div>
+        <div class="kpi-sub">Base: <span id="kpiBaseThreshold">0.85</span> • Interventions: <span id="kpiInterventions">0</span></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Active Alerts / Retrain Jobs</div>
+        <div class="kpi-value" id="kpiAlerts">0 / 0</div>
+        <div class="kpi-sub">Automated drift &amp; uncertainty alerts</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="controls-group">
+        <strong>Intervention Simulator:</strong>
+        <select id="simScenario">
+          <option value="normal">Normal (Baseline)</option>
+          <option value="variance_shift">Variance Shift (1.5x vibration std)</option>
+          <option value="mean_shift">Mean Shift (+0.5 std vibration)</option>
+          <option value="combined_shift" selected>Combined Shift (Mean + Variance)</option>
+        </select>
+        <button onclick="runSimulation()">Inject Telemetry Window (120)</button>
+      </div>
+      <div class="controls-group">
+        <button class="secondary" onclick="sendSamplePrediction()">Send Sample /predict</button>
+        <button class="warn" onclick="triggerRetrain()">Trigger Retraining</button>
+        <button class="danger" onclick="resetMonitoring()">Reset Monitor</button>
+      </div>
+    </div>
+    <div id="actionToast" class="toast"></div>
+
+    <!-- Row 1: Student 1 (Drift) + Student 2 (Uncertainty) -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Student 1 — Live Sensor Drift Detection (PSI &amp; KL Divergence)</span>
+          <span class="tag" id="driftWindowTag">Window: 0 / 200</span>
+        </div>
+        <svg id="driftChart" viewBox="0 0 560 220"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background:#3b82f6"></span>PSI</span>
+          <span><span class="dot" style="background:#06b6d4"></span>KL Divergence (nats)</span>
+          <span><span class="dot" style="background:#f59e0b"></span>PSI Warning (0.15)</span>
+          <span><span class="dot" style="background:#ef4444"></span>PSI Critical (0.25)</span>
+        </div>
+        <div class="scroll-table" style="margin-top:10px;">
+          <table>
+            <thead>
+              <tr><th>Sensor</th><th>Mean (Ref)</th><th>Std (Ref)</th><th>PSI</th><th>KL</th><th>Status</th></tr>
+            </thead>
+            <tbody id="sensorTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Student 2 — Uncertainty Estimation &amp; Drift Impact Benchmark</span>
+          <span class="tag">Entropy + Ensemble Disagreement</span>
+        </div>
+        <div class="kpi-grid" style="margin-top:4px;margin-bottom:10px;">
+          <div class="card" style="background:var(--panel-alt);padding:10px;">
+            <div class="kpi-label">Live Mean / P95 Entropy</div>
+            <div class="kpi-value" style="font-size:1.15rem;" id="liveEntropyStats">0.0000 / 0.0000</div>
+            <div class="kpi-sub">Review gate: &ge; <span id="entropyGate">0.01</span></div>
+          </div>
+          <div class="card" style="background:var(--panel-alt);padding:10px;">
+            <div class="kpi-label">Ensemble Disagreement</div>
+            <div class="kpi-value" style="font-size:1.15rem;" id="liveEnsembleStats">N/A</div>
+            <div class="kpi-sub">Review gate: &ge; <span id="ensembleGate">0.005</span></div>
+          </div>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead>
+              <tr><th>Scenario</th><th>Errors</th><th>F1</th><th>Entropy AUROC</th><th>Ensemble AUROC</th><th>KL (nats)</th></tr>
+            </thead>
+            <tbody id="benchmarkTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Student 3 (Calibration) + Student 4 (Alerts & Interventions) -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Student 3 — Calibration Reliability Diagram &amp; Post-Hoc Platt Scaling</span>
+          <span class="tag">Before vs. After Drift</span>
+        </div>
+        <svg id="reliabilityChart" viewBox="0 0 560 250"></svg>
+        <div class="legend" style="margin-bottom:10px;">
+          <span><span class="dot" style="background:#93a4c8"></span>Perfect Diagonal</span>
+          <span><span class="dot" style="background:#3b82f6"></span>Normal</span>
+          <span><span class="dot" style="background:#f59e0b"></span>Mean Shift</span>
+          <span><span class="dot" style="background:#22c55e"></span>Variance Shift</span>
+          <span><span class="dot" style="background:#ef4444"></span>Combined Shift</span>
+          <span><span class="dot" style="background:#a855f7"></span>Live Feedback</span>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead>
+              <tr><th>Regime</th><th>Raw ECE-10</th><th>Platt ECE-10</th><th>Raw Brier</th><th>Platt Brier</th><th>Raw NLL</th><th>Platt NLL</th></tr>
+            </thead>
+            <tbody id="calibrationTableBody"></tbody>
+          </table>
+        </div>
+        <div class="controls" style="margin-top:10px;padding:8px 10px;">
+          <strong style="font-size:0.8rem;">Live Feedback:</strong>
+          <select id="fbTrue"><option value="0">y_true = 0 (No Failure)</option><option value="1">y_true = 1 (Failure)</option></select>
+          <input id="fbProb" type="number" min="0" max="1" step="0.05" value="0.15" style="width:90px;" />
+          <button class="small" onclick="submitFeedback()">Record Outcome</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Student 4 — Automated Alerts &amp; Intervention Log</span>
+          <span class="tag" id="alertsTag">0 Active</span>
+        </div>
+        <div class="scroll-table" style="max-height:220px;">
+          <table>
+            <thead>
+              <tr><th>Severity</th><th>Category</th><th>Metric</th><th>Action</th><th>Message</th><th></th></tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+        <h3 style="margin:14px 0 8px 0;font-size:0.9rem;color:var(--muted);">Automated Retraining Triggers &amp; Interventions</h3>
+        <div class="scroll-table" style="max-height:170px;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Time (UTC)</th><th>Action / Trigger</th><th>Reason</th></tr>
+            </thead>
+            <tbody id="interventionsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showToast(msg) {
+      const el = document.getElementById("actionToast");
+      el.textContent = msg;
+      el.classList.add("visible");
+      setTimeout(() => el.classList.remove("visible"), 5000);
+    }
+
+    function fmt(val, digits = 4) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "—";
+      return Number(val).toFixed(digits);
+    }
+
+    function renderDriftChart(sensorsObj) {
+      const svg = document.getElementById("driftChart");
+      const sensors = ["volt", "rotate", "pressure", "vibration"];
+      const w = 560, h = 220, padL = 44, padR = 16, padT = 16, padB = 34;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const maxY = Math.max(
+        0.35,
+        ...sensors.map(s => Math.max(sensorsObj[s]?.psi || 0, sensorsObj[s]?.kl_divergence || 0))
+      );
+      const yScale = v => padT + plotH - (v / maxY) * plotH;
+
+      let out = `<rect x="0" y="0" width="${w}" height="${h}" fill="#0e1528" rx="8"/>`;
+      [0, 0.1, 0.2, 0.3, maxY].forEach(tick => {
+        if (tick > maxY + 1e-6) return;
+        const y = yScale(tick);
+        out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#233050" stroke-dasharray="3,3"/>`;
+        out += `<text x="${padL - 6}" y="${y + 4}" fill="#93a4c8" font-size="10" text-anchor="end">${tick.toFixed(2)}</text>`;
+      });
+
+      const yWarn = yScale(0.15);
+      const yCrit = yScale(0.25);
+      out += `<line x1="${padL}" y1="${yWarn}" x2="${w - padR}" y2="${yWarn}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+      out += `<line x1="${padL}" y1="${yCrit}" x2="${w - padR}" y2="${yCrit}" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+
+      const groupW = plotW / sensors.length;
+      const barW = Math.min(34, groupW * 0.28);
+      sensors.forEach((s, idx) => {
+        const cx = padL + groupW * (idx + 0.5);
+        const psi = sensorsObj[s]?.psi || 0;
+        const kl = sensorsObj[s]?.kl_divergence || 0;
+        const yPsi = yScale(psi), yKl = yScale(kl), y0 = yScale(0);
+        out += `<rect x="${cx - barW - 2}" y="${yPsi}" width="${barW}" height="${Math.max(1, y0 - yPsi)}" fill="#3b82f6" rx="3"/>`;
+        out += `<rect x="${cx + 2}" y="${yKl}" width="${barW}" height="${Math.max(1, y0 - yKl)}" fill="#06b6d4" rx="3"/>`;
+        out += `<text x="${cx}" y="${h - 12}" fill="#e6ecf8" font-size="11" text-anchor="middle">${s}</text>`;
+      });
+      svg.innerHTML = out;
+    }
+
+    function renderReliabilityChart(binsByRegime, liveBins) {
+      const svg = document.getElementById("reliabilityChart");
+      const w = 560, h = 250, padL = 48, padR = 18, padT = 16, padB = 36;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const xS = p => padL + p * plotW;
+      const yS = p => padT + plotH - p * plotH;
+
+      let out = `<rect x="0" y="0" width="${w}" height="${h}" fill="#0e1528" rx="8"/>`;
+      [0, 0.25, 0.5, 0.75, 1.0].forEach(t => {
+        out += `<line x1="${xS(0)}" y1="${yS(t)}" x2="${xS(1)}" y2="${yS(t)}" stroke="#233050" stroke-dasharray="3,3"/>`;
+        out += `<line x1="${xS(t)}" y1="${yS(0)}" x2="${xS(t)}" y2="${yS(1)}" stroke="#233050" stroke-dasharray="3,3"/>`;
+        out += `<text x="${padL - 7}" y="${yS(t) + 4}" fill="#93a4c8" font-size="10" text-anchor="end">${t.toFixed(2)}</text>`;
+        out += `<text x="${xS(t)}" y="${h - 14}" fill="#93a4c8" font-size="10" text-anchor="middle">${t.toFixed(2)}</text>`;
+      });
+      out += `<line x1="${xS(0)}" y1="${yS(0)}" x2="${xS(1)}" y2="${yS(1)}" stroke="#93a4c8" stroke-width="1.4" stroke-dasharray="6,4"/>`;
+
+      const series = [
+        ["normal", "#3b82f6"],
+        ["mean_shift", "#f59e0b"],
+        ["variance_shift", "#22c55e"],
+        ["combined_shift", "#ef4444"],
+      ];
+      series.forEach(([key, color]) => {
+        const bins = (binsByRegime && binsByRegime[key]) || [];
+        const pts = bins.filter(b => b.count > 0 && b.mean_predicted_prob !== null && b.empirical_failure_rate !== null);
+        if (pts.length > 0) {
+          const poly = pts.map(b => `${xS(b.mean_predicted_prob).toFixed(1)},${yS(b.empirical_failure_rate).toFixed(1)}`).join(" ");
+          out += `<polyline fill="none" stroke="${color}" stroke-width="2" points="${poly}"/>`;
+          pts.forEach(b => {
+            out += `<circle cx="${xS(b.mean_predicted_prob)}" cy="${yS(b.empirical_failure_rate)}" r="3.5" fill="${color}"/>`;
+          });
+        }
+      });
+
+      if (liveBins && liveBins.length > 0) {
+        const pts = liveBins.filter(b => b.count > 0 && b.mean_predicted_prob !== null);
+        if (pts.length > 0) {
+          const poly = pts.map(b => `${xS(b.mean_predicted_prob).toFixed(1)},${yS(b.empirical_failure_rate).toFixed(1)}`).join(" ");
+          out += `<polyline fill="none" stroke="#a855f7" stroke-width="2.5" points="${poly}"/>`;
+          pts.forEach(b => {
+            out += `<circle cx="${xS(b.mean_predicted_prob)}" cy="${yS(b.empirical_failure_rate)}" r="4" fill="#a855f7"/>`;
+          });
+        }
+      }
+      svg.innerHTML = out;
+    }
+
+    async function fetchStatus() {
+      const res = await fetch("/monitoring/status");
+      const data = await res.json();
+
+      // Header badges & safe mode banner
+      const sev = data.system_severity || "NORMAL";
+      const sevEl = document.getElementById("severityBadge");
+      sevEl.textContent = `SYSTEM: ${sev}`;
+      sevEl.className = `badge sev-${sev}`;
+
+      const safe = data.runtime.safe_mode_active;
+      const safeEl = document.getElementById("safeModeBadge");
+      safeEl.textContent = safe ? "SAFE MODE: ACTIVE" : "SAFE MODE: OFF";
+      safeEl.className = `badge ${safe ? "sev-CRITICAL" : "sev-NORMAL"}`;
+
+      const banner = document.getElementById("safeModeBanner");
+      banner.classList.toggle("visible", safe);
+      document.getElementById("safeModeReason").textContent = data.runtime.safe_mode_reason || "Conservative decision threshold engaged.";
+
+      // KPIs
+      document.getElementById("kpiPredictions").textContent = data.runtime.total_predictions.toLocaleString();
+      document.getElementById("kpiFailRate").textContent = `${(data.runtime.rolling_failure_rate * 100).toFixed(2)}%`;
+      document.getElementById("kpiDrift").textContent = fmt(data.drift.max_psi, 4);
+      document.getElementById("kpiDriftStatus").textContent = data.drift.overall_status;
+      document.getElementById("kpiKL").textContent = fmt(data.drift.max_kl_divergence, 4);
+      document.getElementById("kpiEntropy").textContent = fmt(data.uncertainty.mean_predictive_entropy, 5);
+      document.getElementById("kpiEscalations").textContent = data.runtime.human_review_escalations;
+      document.getElementById("kpiThreshold").textContent = fmt(data.runtime.effective_threshold, 2);
+      document.getElementById("kpiBaseThreshold").textContent = fmt(data.runtime.base_threshold, 2);
+      document.getElementById("kpiInterventions").textContent = data.runtime.interventions_triggered;
+      document.getElementById("kpiAlerts").textContent = `${data.alerts.active_count} / ${data.runtime.retraining_triggers_count}`;
+
+      const liveCal = data.live_calibration || {};
+      const calRegimes = data.benchmarks?.calibration_summary?.calibration_by_regime || [];
+      const normalCal = calRegimes.find(r => r.regime === "normal");
+      if (liveCal.count > 0) {
+        document.getElementById("kpiECE").textContent = fmt(liveCal.ece, 4);
+        document.getElementById("kpiCalSource").textContent = `Live feedback (n=${liveCal.count}) • Brier: ${fmt(liveCal.brier_score, 4)}`;
+      } else if (normalCal) {
+        document.getElementById("kpiECE").textContent = fmt(normalCal.ece_10, 4);
+        document.getElementById("kpiCalSource").textContent = `Student 3 Normal Baseline • Brier: ${fmt(normalCal.brier_score, 4)}`;
+      }
+
+      // Student 1 drift chart & table
+      document.getElementById("driftWindowTag").textContent = `Window: ${data.drift.sample_count} / ${data.drift.window_size}`;
+      renderDriftChart(data.drift.sensors || {});
+      const sBody = document.getElementById("sensorTableBody");
+      sBody.innerHTML = Object.entries(data.drift.sensors || {}).map(([name, s]) => `
+        <tr>
+          <td><strong>${name}</strong></td>
+          <td class="mono">${s.current_mean !== null ? s.current_mean.toFixed(2) : "—"} (${s.reference_mean.toFixed(1)})</td>
+          <td class="mono">${s.current_std !== null ? s.current_std.toFixed(2) : "—"} (${s.reference_std.toFixed(1)})</td>
+          <td class="mono">${fmt(s.psi, 4)}</td>
+          <td class="mono">${fmt(s.kl_divergence, 4)}</td>
+          <td><span class="badge sev-${s.status}">${s.status}</span></td>
+        </tr>
+      `).join("");
+
+      // Student 2 uncertainty & benchmark table
+      document.getElementById("liveEntropyStats").textContent =
+        `${fmt(data.uncertainty.mean_predictive_entropy, 5)} / ${fmt(data.uncertainty.p95_predictive_entropy, 5)}`;
+      document.getElementById("liveEnsembleStats").textContent =
+        data.uncertainty.mean_ensemble_uncertainty !== null ? fmt(data.uncertainty.mean_ensemble_uncertainty, 5) : "Baseline only";
+      const benchRows = data.benchmarks?.drift_and_uncertainty_scenarios || [];
+      document.getElementById("benchmarkTableBody").innerHTML = benchRows.map(r => `
+        <tr>
+          <td><strong>${r.scenario}</strong></td>
+          <td class="mono">${r.errors}</td>
+          <td class="mono">${fmt(r.f1, 4)}</td>
+          <td class="mono">${fmt(r.u_entropy_auroc, 4)}</td>
+          <td class="mono">${fmt(r.u_ensemble_auroc, 4)}</td>
+          <td class="mono">${fmt(r.kl_divergence_nats, 4)}</td>
+        </tr>
+      `).join("");
+
+      // Student 3 reliability & post-hoc Platt scaling table
+      renderReliabilityChart(
+        data.benchmarks?.calibration_summary?.reliability_bins_by_regime,
+        liveCal.bins
+      );
+      const posthocRows = data.benchmarks?.calibration_summary?.posthoc_calibration?.results || [];
+      document.getElementById("calibrationTableBody").innerHTML = posthocRows.map(r => `
+        <tr>
+          <td><strong>${r.regime}</strong></td>
+          <td class="mono">${fmt(r.raw_ece_10, 5)}</td>
+          <td class="mono">${fmt(r.platt_ece_10, 5)}</td>
+          <td class="mono">${fmt(r.raw_brier_score, 5)}</td>
+          <td class="mono">${fmt(r.platt_brier_score, 5)}</td>
+          <td class="mono">${fmt(r.raw_nll, 5)}</td>
+          <td class="mono">${fmt(r.platt_nll, 5)}</td>
+        </tr>
+      `).join("");
+
+      // Student 4 alerts & interventions
+      document.getElementById("alertsTag").textContent = `${data.alerts.active_count} Active`;
+      const alerts = data.alerts.items || [];
+      document.getElementById("alertsTableBody").innerHTML = alerts.length ? alerts.map(a => `
+        <tr>
+          <td><span class="badge sev-${a.severity}">${a.severity}</span></td>
+          <td>${a.category}</td>
+          <td class="mono">${a.metric_name}=${fmt(a.metric_value, 4)}</td>
+          <td class="mono">${a.intervention_action}</td>
+          <td>${a.message}</td>
+          <td>${a.acknowledged ? '<span style="color:var(--muted)">Ack</span>' : `<button class="small secondary" onclick="ackAlert('${a.alert_id}')">Ack</button>`}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="6" style="color:var(--muted);">No alerts emitted yet. System operating cleanly.</td></tr>`;
+
+      const retrains = (data.interventions?.retraining_triggers || []).map(t => ({
+        id: t.trigger_id,
+        time: t.timestamp,
+        action: `RETRAIN (${t.status})`,
+        reason: t.reason,
+      }));
+      const actions = (data.interventions?.recent_actions || []).map(a => ({
+        id: a.event_id,
+        time: a.timestamp,
+        action: a.action,
+        reason: a.reason,
+      }));
+      const combinedLogs = [...retrains, ...actions].slice(0, 15);
+      document.getElementById("interventionsTableBody").innerHTML = combinedLogs.length ? combinedLogs.map(item => `
+        <tr>
+          <td class="mono">${item.id}</td>
+          <td class="mono">${item.time.slice(11, 19)}</td>
+          <td class="mono">${item.action}</td>
+          <td>${item.reason}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="4" style="color:var(--muted);">No interventions recorded yet.</td></tr>`;
+    }
+
+    async function runSimulation() {
+      const scenario = document.getElementById("simScenario").value;
+      const res = await fetch("/monitoring/interventions/simulate-drift", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario, n_samples: 120, target_sensor: "vibration" }),
+      });
+      const data = await res.json();
+      showToast(`Simulated '${scenario}' (120 samples): Drift=${data.drift.overall_status}, PSI=${fmt(data.drift.max_psi, 3)}, SafeMode=${data.runtime.safe_mode_active}`);
+      await fetchStatus();
+    }
+
+    async function sendSamplePrediction() {
+      const sRes = await fetch("/sample");
+      const samplePayload = await sRes.json();
+      const pRes = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(samplePayload),
+      });
+      const pred = await pRes.json();
+      showToast(`Prediction: p=${fmt(pred.failure_probability, 5)}, calibrated=${fmt(pred.calibrated_probability, 5)}, entropy=${fmt(pred.predictive_entropy, 5)}, action=${pred.intervention_action}`);
+      await fetchStatus();
+    }
+
+    async function ackAlert(alertId) {
+      await fetch(`/monitoring/alerts/${alertId}/acknowledge`, { method: "POST" });
+      await fetchStatus();
+    }
+
+    async function toggleSafeMode(enabled) {
+      await fetch("/monitoring/interventions/safe-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled, reason: "Dashboard operator action" }),
+      });
+      showToast(`Safe Mode ${enabled ? "enabled" : "disabled"} manually.`);
+      await fetchStatus();
+    }
+
+    async function triggerRetrain() {
+      const res = await fetch("/monitoring/retrain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Operator triggered retraining from dashboard" }),
+      });
+      const ev = await res.json();
+      showToast(`Retraining queued (trigger_id=${ev.trigger_id}).`);
+      await fetchStatus();
+    }
+
+    async function resetMonitoring() {
+      await fetch("/monitoring/interventions/reset", { method: "POST" });
+      showToast("Monitoring window, alerts, and safe mode reset to baseline.");
+      await fetchStatus();
+    }
+
+    async function submitFeedback() {
+      const yTrue = Number(document.getElementById("fbTrue").value);
+      const yProb = Number(document.getElementById("fbProb").value);
+      await fetch("/monitoring/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ y_true: yTrue, y_prob: yProb }),
+      });
+      showToast(`Recorded ground-truth feedback (y_true=${yTrue}, y_prob=${yProb}).`);
+      await fetchStatus();
+    }
+
+    fetchStatus();
+    setInterval(() => {
+      if (document.getElementById("autoRefresh").checked) {
+        fetchStatus();
+      }
+    }, 3000);
+  </script>
+</body>
+</html>

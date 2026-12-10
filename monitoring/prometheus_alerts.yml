@@ -1,0 +1,63 @@
+groups:
+  - name: predictive_maintenance_mlops_alerts
+    interval: 10s
+    rules:
+      - alert: SensorDriftWarning
+        expr: max(mlops_sensor_psi) >= 0.15 or max(mlops_sensor_kl_divergence) >= 0.08
+        for: 30s
+        labels:
+          severity: warning
+          component: student1_drift
+        annotations:
+          summary: "Moderate sensor distribution drift detected"
+          description: "Sensor PSI ({{ $value | printf \"%.3f\" }}) exceeded warning threshold (0.15)."
+
+      - alert: SensorDriftCritical
+        expr: max(mlops_sensor_psi) >= 0.25 or max(mlops_sensor_kl_divergence) >= 0.15
+        for: 30s
+        labels:
+          severity: critical
+          component: student1_drift
+        annotations:
+          summary: "Critical sensor distribution drift detected"
+          description: "Critical sensor drift triggered automated Safe Mode and retraining workflow."
+
+      - alert: HighPredictionUncertainty
+        expr: mlops_rolling_mean_entropy >= 0.005
+        for: 30s
+        labels:
+          severity: warning
+          component: student2_uncertainty
+        annotations:
+          summary: "Elevated rolling predictive entropy"
+          description: "Rolling predictive entropy ({{ $value | printf \"%.4f\" }}) indicates degraded model confidence."
+
+      - alert: CalibrationDegradation
+        expr: mlops_calibration_ece >= 0.003
+        for: 1m
+        labels:
+          severity: warning
+          component: student3_calibration
+        annotations:
+          summary: "Model calibration ECE degraded"
+          description: "Expected Calibration Error ({{ $value | printf \"%.4f\" }}) exceeded baseline threshold."
+
+      - alert: ModelSafeModeEngaged
+        expr: mlops_model_safe_mode == 1
+        for: 0m
+        labels:
+          severity: critical
+          component: student4_intervention
+        annotations:
+          summary: "Automated Safe Mode is active"
+          description: "Conservative failure threshold is enforced due to critical drift or uncertainty."
+
+      - alert: HighAPIErrorRate
+        expr: 100 * rate(api_errors_total[5m]) / (rate(api_requests_total[5m]) + 0.0001) > 5
+        for: 1m
+        labels:
+          severity: critical
+          component: api_serving
+        annotations:
+          summary: "High API 4xx/5xx error rate"
+          description: "API error rate exceeded 5% over the last 5 minutes."

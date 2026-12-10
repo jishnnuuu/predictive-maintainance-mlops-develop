@@ -621,6 +621,194 @@
           "refId": "B"
         }
       ]
+    },
+
+    {
+      "id": 400,
+      "title": "── DRIFT, UNCERTAINTY, CALIBRATION & INTERVENTIONS ──",
+      "type": "text",
+      "gridPos": { "h": 2, "w": 24, "x": 0, "y": 60 },
+      "options": {
+        "content": "## 🛡️ Student 1–4: Sensor Drift (PSI/KL), Uncertainty, Calibration & Automated Interventions",
+        "mode": "markdown"
+      }
+    },
+
+    {
+      "id": 24,
+      "title": "Sensor PSI (Population Stability Index)",
+      "description": "Sliding-window PSI per sensor (<0.15 normal, 0.15-0.25 warning, >=0.25 critical)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 62 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 12 },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.15 },
+              { "color": "red", "value": 0.25 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "expr": "mlops_sensor_psi",
+          "legendFormat": "{{sensor}}",
+          "refId": "A"
+        }
+      ]
+    },
+
+    {
+      "id": 25,
+      "title": "Sensor KL Divergence (nats)",
+      "description": "Sliding-window KL divergence per sensor vs training reference",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 62 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 12 },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.08 },
+              { "color": "red", "value": 0.15 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "expr": "mlops_sensor_kl_divergence",
+          "legendFormat": "{{sensor}}",
+          "refId": "A"
+        }
+      ]
+    },
+
+    {
+      "id": 26,
+      "title": "Safe Mode & Active Alerts",
+      "description": "1 = Automated Safe Mode engaged; active unacknowledged alerts",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 16, "y": 62 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "targets": [
+        {
+          "expr": "mlops_model_safe_mode",
+          "legendFormat": "Safe Mode",
+          "refId": "A"
+        },
+        {
+          "expr": "mlops_active_alerts_count",
+          "legendFormat": "Active Alerts",
+          "refId": "B"
+        }
+      ]
+    },
+
+    {
+      "id": 27,
+      "title": "Retraining Triggers & Escalations",
+      "description": "Cumulative automated retraining triggers and human-review escalations",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 20, "y": 62 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "targets": [
+        {
+          "expr": "mlops_retraining_triggers_total",
+          "legendFormat": "Retrain Triggers",
+          "refId": "A"
+        },
+        {
+          "expr": "mlops_human_review_escalations_total",
+          "legendFormat": "Human Escalations",
+          "refId": "B"
+        }
+      ]
+    },
+
+    {
+      "id": 28,
+      "title": "Rolling Predictive Entropy & Ensemble Uncertainty",
+      "description": "Student 2 uncertainty metrics tracked over the live prediction window",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 69 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 15 } }
+      },
+      "targets": [
+        {
+          "expr": "mlops_rolling_mean_entropy",
+          "legendFormat": "Mean Predictive Entropy",
+          "refId": "A"
+        },
+        {
+          "expr": "mlops_rolling_ensemble_uncertainty",
+          "legendFormat": "Ensemble Disagreement",
+          "refId": "B"
+        }
+      ]
+    },
+
+    {
+      "id": 29,
+      "title": "Calibration ECE-10 & Brier Score",
+      "description": "Student 3 calibration health from live feedback or baseline reference",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 69 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2 } }
+      },
+      "targets": [
+        {
+          "expr": "mlops_calibration_ece",
+          "legendFormat": "ECE-10",
+          "refId": "A"
+        },
+        {
+          "expr": "mlops_calibration_brier",
+          "legendFormat": "Brier Score",
+          "refId": "B"
+        }
+      ]
     }
 
   ]

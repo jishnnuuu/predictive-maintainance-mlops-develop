@@ -2,6 +2,9 @@ global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
+rule_files:
+  - "prometheus_alerts.yml"
+
 scrape_configs:
   - job_name: "predictive-maintenance-api"
     metrics_path: "/metrics"
